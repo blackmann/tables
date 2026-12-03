@@ -49,6 +49,7 @@ impl Workspace {
                 }))
             };
             v.push(cmd("New SQL query", Glyph::Plus, "⌘T", |w, window, cx| w.new_query(None, String::new(), false, window, cx)));
+            v.push(cmd("New chat with an agent", Glyph::Spark, "⌘⇧T", |w, window, cx| w.new_chat(window, cx)));
             v.push(cmd("Toggle sidebar", Glyph::Sidebar, "⌘B", |w, _, cx| {
                 w.sidebar_open = !w.sidebar_open;
                 cx.notify();

@@ -8,6 +8,7 @@ mod overlays;
 mod preferences;
 mod sidebar;
 
+use crate::chat_view::ChatView;
 use crate::db::config::{self, ConnectionConfig, Env, Store};
 use crate::db::{Engine, Value};
 use crate::menu::{self, Menu};
@@ -31,7 +32,7 @@ use std::time::Duration;
 actions!(
     workspace,
     [
-        NewQuery, CloseTab, ToggleSidebar, ToggleDetail, OpenPalette, Save, Reload, FocusFilter, NextTab, PrevTab, NewConnection, ImportTablePlus, Disconnect, OpenSettings,
+        NewQuery, NewChat, CloseTab, ToggleSidebar, ToggleDetail, OpenPalette, Save, Reload, FocusFilter, NextTab, PrevTab, NewConnection, ImportTablePlus, Disconnect, OpenSettings,
         Quit, ConfirmModal, CancelModal, Tab1, Tab2, Tab3, Tab4, Tab5, Tab6, Tab7, Tab8, Tab9
     ]
 );
@@ -39,6 +40,7 @@ actions!(
 pub fn key_bindings() -> Vec<KeyBinding> {
     vec![
         KeyBinding::new("cmd-t", NewQuery, None),
+        KeyBinding::new("cmd-shift-t", NewChat, None),
         KeyBinding::new("cmd-w", CloseTab, None),
         KeyBinding::new("cmd-b", ToggleSidebar, None),
         KeyBinding::new("cmd-.", ToggleDetail, None),
@@ -72,6 +74,7 @@ pub fn key_bindings() -> Vec<KeyBinding> {
 pub enum Tab {
     Table(Entity<TableView>),
     Sql(Entity<SqlView>),
+    Chat(Entity<ChatView>),
 }
 
 pub enum Modal {
@@ -257,6 +260,10 @@ impl Workspace {
                 let s2 = s.clone();
                 cx.subscribe_in(s, window, move |w, _, e: &TabEvent, window, cx| w.on_tab_event(Tab::Sql(s2.clone()), e, window, cx))
             }
+            Tab::Chat(s) => {
+                let s2 = s.clone();
+                cx.subscribe_in(s, window, move |w, _, e: &TabEvent, window, cx| w.on_tab_event(Tab::Chat(s2.clone()), e, window, cx))
+            }
         };
         self._subs.push(sub);
     }
@@ -307,6 +314,15 @@ impl Workspace {
                 if let Tab::Sql(s) = tab {
                     self.save_query(s, sql.clone(), cx);
                 }
+            }
+            TabEvent::OpenQuery(sql) => {
+                // Reads run straight away; a write opens for the user to run, or not.
+                let reads = crate::db::split_statements(sql).iter().all(|s| crate::db::reads_only(s));
+                self.new_query(None, format!("{}\n", sql.trim()), reads, window, cx);
+            }
+            TabEvent::PickAgent(name) => {
+                self.store.settings.agent = Some(name.clone());
+                self.save_store();
             }
         }
     }
@@ -413,6 +429,19 @@ impl Workspace {
                 v.run(true, window, cx);
             }
         });
+        cx.notify();
+    }
+
+    pub fn new_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(session) = self.session.clone() else { return };
+        let agent = self.store.settings.agent.as_deref().and_then(crate::agent::AgentSpec::by_name).unwrap_or_else(|| crate::agent::AgentSpec::defaults().remove(0));
+        let view = cx.new(|cx| ChatView::new(session, agent, window, cx));
+        let tab = Tab::Chat(view.clone());
+        self.subscribe_tab(&tab, window, cx);
+        let at = self.active.map_or(self.tabs.len(), |a| a + 1).min(self.tabs.len());
+        self.tabs.insert(at, tab);
+        self.active = Some(at);
+        view.update(cx, |v, cx| v.focus_composer(window, cx));
         cx.notify();
     }
 
@@ -537,6 +566,7 @@ impl Workspace {
                 let e = s.read(cx).editor.clone();
                 e.update(cx, |s, cx| s.focus(window, cx));
             }
+            Some(Tab::Chat(s)) => s.clone().update(cx, |s, cx| s.focus_composer(window, cx)),
             None => self.focus.focus(window),
         }
     }
@@ -747,6 +777,7 @@ impl Render for Workspace {
             .font_family(crate::theme::ui_font())
             .text_size(px(crate::theme::scaled_ui(13.)))
             .on_action(cx.listener(|w, _: &NewQuery, window, cx| w.new_query(None, String::new(), false, window, cx)))
+            .on_action(cx.listener(|w, _: &NewChat, window, cx| w.new_chat(window, cx)))
             .on_action(cx.listener(|w, _: &CloseTab, window, cx| {
                 if let Some(i) = w.active {
                     w.close_tab(i, false, window, cx);

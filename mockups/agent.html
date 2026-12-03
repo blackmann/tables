@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tables — Chat tab (ACP agents) mockup</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Same palette and chrome as mockups/index.html. */
+:root {
+  color-scheme: dark;
+  --bg:#24272d; --chrome:#2b2e35; --panel:#2f333a; --border:#3a3e47; --row:#31353c;
+  --text:#dcdfe4; --muted:#959ba6; --quiet:#6c727d; --code:#abb2bf;
+  --blue:#74ade8; --green:#98c379; --amber:#e5c07b; --orange:#d19a66; --red:#e06c75; --purple:#c678dd; --cyan:#56b6c2;
+  --hover:#33373f; --selected:#2f3d52; --popover:#2e3138; --popover-hover:#3b3f48; --popover-border:#434852;
+  --blue-tint:#2a3647; --green-tint:#2c3a2e; --amber-tint:#3b3427; --red-tint:#3e2b2f; --purple-tint:#382d40;
+  --primary-text:#1e2127; --stripe: rgba(255,255,255,.012);
+  --env: var(--red); --env-tint: var(--red-tint);
+  --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --mono: Menlo, ui-monospace, SFMono-Regular, monospace;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg:#fcfcfc; --chrome:#f3f3f4; --panel:#f6f6f7; --border:#e0e0e3; --row:#ededef;
+  --text:#2c2d31; --muted:#76787f; --quiet:#a2a4aa; --code:#383a42;
+  --blue:#2f6fde; --green:#3b7d3e; --amber:#a86a00; --orange:#c0601a; --red:#c2414b; --purple:#8a3fc7; --cyan:#1f8a99;
+  --hover:#ebebed; --selected:#e2e8f1; --popover:#f5f5f6; --popover-hover:#e5e5e8; --popover-border:#d8d8dc;
+  --blue-tint:#e7effc; --green-tint:#e8f3e9; --amber-tint:#fbf3e3; --red-tint:#fbe9ea; --purple-tint:#f3eafb;
+  --primary-text:#fff; --stripe: rgba(0,0,0,.014);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #15171a; }
+:root[data-theme="light"] body { background: #d9dadd; }
+body { font: 13px/1.45 var(--ui); color: var(--text); padding: 18px; -webkit-font-smoothing: antialiased; overflow: hidden; }
+button, textarea { font: inherit; color: inherit; }
+.mono { font-family: var(--mono); font-size: 12px; }
+svg.i { width: 14px; height: 14px; flex: none; display: block; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.s12 { width: 12px; height: 12px; } svg.i.s16 { width: 16px; height: 16px; }
+kbd { font: 11px var(--ui); color: var(--quiet); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; line-height: 15px; display: inline-block; min-width: 17px; text-align: center; }
+
+.window { height: 100%; min-width: 1100px; max-width: 1680px; margin: 0 auto; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 10px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.45); display: grid; grid-template-rows: 40px 1fr 24px; }
+.titlebar { display: flex; align-items: center; gap: 10px; padding: 0 10px 0 14px; background: var(--chrome); border-bottom: 1px solid var(--border); user-select: none; }
+.lights { display: flex; gap: 8px; margin-right: 6px; } .lights i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+.lights i:nth-child(1){background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.conn { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px 0 6px; border-radius: 7px; }
+.conn .eng { width: 20px; height: 20px; border-radius: 5px; display: grid; place-items: center; font: 700 10px var(--ui); color: #fff; background: #336791; }
+.conn .nm { font-weight: 600; }
+.conn .env { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--env); background: var(--env-tint); padding: 1px 6px; border-radius: 4px; }
+.omni { flex: 0 1 380px; margin: 0 auto; height: 26px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--border); background: var(--bg); color: var(--quiet); }
+.omni span { flex: 1; }
+.tbtn { height: 26px; min-width: 26px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; border-radius: 6px; color: var(--muted); }
+.tbtn:hover { background: var(--hover); color: var(--text); }
+
+.body { display: grid; grid-template-columns: 232px minmax(0,1fr); min-height: 0; }
+.sidebar { background: var(--chrome); border-right: 1px solid var(--border); padding: 10px 8px; overflow: hidden; color: var(--muted); }
+.sidebar h6 { margin: 8px 8px 4px; font-size: 11px; font-weight: 600; color: var(--quiet); text-transform: uppercase; letter-spacing: .05em; }
+.sidebar .it { display: flex; align-items: center; gap: 7px; height: 26px; padding: 0 8px; border-radius: 6px; }
+.sidebar .it:hover { background: var(--hover); color: var(--text); }
+.sidebar .it svg { color: var(--blue); }
+.sidebar .it.ch svg { color: var(--purple); }
+
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.tabs { height: 36px; display: flex; align-items: stretch; background: var(--chrome); border-bottom: 1px solid var(--border); flex: none; }
+.tab { position: relative; display: flex; align-items: center; gap: 7px; padding: 0 8px 0 12px; min-width: 120px; max-width: 240px; border-right: 1px solid var(--border); color: var(--muted); user-select: none; white-space: nowrap; }
+.tab .t { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.tab:hover { background: color-mix(in oklab, var(--hover) 60%, var(--chrome)); }
+.tab.active { background: var(--bg); color: var(--text); }
+.tab.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--bg); }
+.tab.active::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--blue); }
+.tab .x { width: 18px; height: 18px; border-radius: 4px; display: grid; place-items: center; color: var(--quiet); border: 0; background: none; opacity: 0; }
+.tab:hover .x, .tab.active .x { opacity: 1; }
+.tab .ti-table { color: var(--blue); } .tab .ti-sql { color: var(--amber); } .tab .ti-chat { color: var(--purple); }
+.tab .spin { width: 8px; height: 8px; border-radius: 50%; background: var(--purple); margin: 0 5px; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .3; } }
+.tabs .add { width: 36px; display: grid; place-items: center; color: var(--quiet); border: 0; background: none; position: relative; }
+.tabs .add:hover { color: var(--text); background: var(--hover); }
+.tabs .fill { flex: 1; }
+
+.btn { height: 26px; display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); white-space: nowrap; }
+.btn:hover { background: var(--hover); } .btn svg { color: var(--muted); }
+.btn.ghost { border-color: transparent; background: none; } .btn.ghost:hover { background: var(--hover); }
+.btn.primary { background: var(--blue); border-color: var(--blue); color: var(--primary-text); font-weight: 500; } .btn.primary svg { color: var(--primary-text); }
+.btn.sm { height: 22px; padding: 0 7px; font-size: 12px; }
+.btn kbd { border-color: color-mix(in oklab, currentColor 30%, transparent); color: inherit; opacity: .75; }
+
+/* ── chat tab ─────────────────────────────────────────── */
+.chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.thread { flex: 1; overflow: auto; padding: 22px 0 12px; }
+.col { max-width: 780px; margin: 0 auto; padding: 0 28px; }
+.msg-user { margin: 4px 0 18px auto; width: fit-content; max-width: 80%; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; }
+.msg-agent { margin: 0 0 14px; }
+.msg-agent p { margin: 0 0 8px; }
+.msg-agent code { font: 12px var(--mono); background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
+.who { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.who .av { width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; font: 700 9px var(--ui); color: #fff; }
+.av.claude { background: #d97757; } .av.codex { background: #10a37f; }
+
+.tool { border: 1px solid var(--border); border-radius: 8px; margin: 0 0 8px; overflow: hidden; background: var(--bg); }
+.tool-h { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; color: var(--muted); font-size: 12px; user-select: none; }
+.tool-h:hover { background: var(--hover); }
+.tool-h .nm { font-family: var(--mono); color: var(--text); }
+.tool-h .arg { font-family: var(--mono); color: var(--quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.tool-h .ok { color: var(--green); } .tool-h .meta { color: var(--quiet); font-variant-numeric: tabular-nums; }
+.tool-h .chev { color: var(--quiet); }
+.tool.collapsed .tool-b { display: none; }
+.tool-b { border-top: 1px solid var(--border); }
+.sql { margin: 0; padding: 9px 12px; font: 12px/1.55 var(--mono); color: var(--code); background: var(--panel); white-space: pre; overflow-x: auto; }
+.sql .k { color: var(--purple); } .sql .f { color: var(--blue); } .sql .s { color: var(--green); } .sql .n { color: var(--orange); }
+table.grid { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 12.5px; }
+.grid th, .grid td { height: 26px; padding: 0 10px; border-bottom: 1px solid var(--row); white-space: nowrap; text-align: left; }
+.grid th { background: var(--chrome); font-weight: 500; color: var(--muted); border-bottom-color: var(--border); }
+.grid td.r, .grid th.r { text-align: right; font-variant-numeric: tabular-nums; }
+.grid tbody tr:nth-child(even) td { background: var(--stripe); }
+.tool-f { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--border); color: var(--quiet); font-size: 12px; }
+.tool-f .sp { flex: 1; }
+
+/* a write the agent wants to run */
+.ask { border: 1px solid color-mix(in oklab, var(--amber) 45%, var(--border)); border-radius: 8px; overflow: hidden; margin: 0 0 10px; }
+.ask-h { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--amber-tint); color: var(--amber); font-weight: 500; }
+.ask-h .env { margin-left: auto; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--env); background: var(--env-tint); padding: 1px 6px; border-radius: 4px; }
+.ask-note { padding: 8px 12px 0; color: var(--muted); font-size: 12px; }
+.ask-f { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--border); }
+.ask-f .sp { flex: 1; }
+.ask-f .hint { color: var(--quiet); font-size: 12px; }
+.done { display: flex; align-items: center; gap: 8px; color: var(--green); font-size: 12px; margin: 0 0 10px; }
+
+.thinking { display: flex; align-items: center; gap: 8px; color: var(--quiet); font-size: 12px; margin: 4px 0 8px; }
+.dots i { display: inline-block; width: 4px; height: 4px; border-radius: 50%; background: var(--purple); margin-right: 3px; animation: pulse 1s infinite; }
+.dots i:nth-child(2) { animation-delay: .15s } .dots i:nth-child(3) { animation-delay: .3s }
+
+/* composer */
+.composer-wrap { padding: 6px 0 14px; flex: none; }
+.composer { border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
+.composer:focus-within { border-color: color-mix(in oklab, var(--blue) 55%, var(--border)); }
+.composer textarea { width: 100%; resize: none; border: 0; outline: 0; background: none; padding: 10px 12px 4px; min-height: 44px; }
+.composer textarea::placeholder { color: var(--quiet); }
+.c-bar { display: flex; align-items: center; gap: 4px; padding: 4px 6px 6px; }
+.c-bar .sp { flex: 1; }
+.pick { height: 24px; display: inline-flex; align-items: center; gap: 6px; padding: 0 7px; border-radius: 6px; color: var(--muted); font-size: 12px; position: relative; }
+.pick:hover { background: var(--hover); color: var(--text); }
+.pick .av { width: 15px; height: 15px; border-radius: 4px; display: grid; place-items: center; font: 700 8px var(--ui); color: #fff; }
+.perm { color: var(--amber); }
+.send { width: 28px; height: 28px; border-radius: 7px; border: 0; background: var(--blue); color: var(--primary-text); display: grid; place-items: center; }
+.send.stop { background: var(--text); }
+.context-chip { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; border-radius: 5px; background: var(--blue-tint); color: var(--blue); font-size: 11.5px; margin: 8px 0 0 10px; }
+
+/* popover */
+.pop { position: absolute; bottom: 30px; left: 0; z-index: 10; min-width: 250px; background: var(--popover); border: 1px solid var(--popover-border); border-radius: 8px; padding: 4px; box-shadow: 0 12px 32px rgba(0,0,0,.35); display: none; }
+.pick.open .pop { display: block; }
+.pop .row { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: 5px; color: var(--text); }
+.pop .row:hover { background: var(--popover-hover); }
+.pop .row small { color: var(--quiet); margin-left: auto; }
+.pop .sep { height: 1px; background: var(--popover-border); margin: 4px 2px; }
+.pop .lbl { font-size: 11px; color: var(--quiet); padding: 4px 8px 2px; }
+
+/* empty state */
+.empty { flex: 1; display: grid; place-items: center; }
+.empty .inner { width: 560px; text-align: center; }
+.empty h2 { font-size: 17px; font-weight: 600; margin: 12px 0 4px; }
+.empty .sub { color: var(--muted); margin-bottom: 18px; }
+.mark { width: 40px; height: 40px; margin: 0 auto; border-radius: 10px; background: var(--purple-tint); color: var(--purple); display: grid; place-items: center; }
+.sugg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; text-align: left; }
+.sugg div { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; color: var(--muted); font-size: 12.5px; }
+.sugg div:hover { background: var(--hover); color: var(--text); }
+.signin { margin-top: 14px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); text-align: left; display: flex; gap: 10px; align-items: center; font-size: 12.5px; color: var(--muted); }
+.signin code { font: 12px var(--mono); color: var(--text); }
+
+.status { display: flex; align-items: center; gap: 14px; padding: 0 12px; font-size: 11.5px; color: var(--quiet); background: var(--chrome); border-top: 1px solid var(--border); }
+.status .sp { flex: 1; }
+
+/* mockup switcher (not part of the app) */
+.switch { position: fixed; top: 4px; right: 18px; display: flex; gap: 4px; z-index: 50; }
+.switch button { font-size: 11px; background: #2e3138; color: #ccc; border: 1px solid #434852; border-radius: 5px; padding: 1px 8px; }
+.switch button.on { background: #74ade8; color: #111; }
+[data-view] { display: none; } body[data-state="talk"] [data-view="talk"], body[data-state="new"] [data-view="new"] { display: flex; }
+</style>
+</head>
+<body data-state="talk">
+<div class="switch">
+  <button class="on" onclick="setState('talk',this)">Conversation</button>
+  <button onclick="setState('new',this)">New chat</button>
+  <button onclick="toggleTheme()">Light / dark</button>
+</div>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="table" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6.5h12M6 6.5V13"/></symbol>
+  <symbol id="sql" viewBox="0 0 16 16"><path d="M5 5 2.5 8 5 11M11 5l2.5 3L11 11M9 3.5l-2 9"/></symbol>
+  <symbol id="spark" viewBox="0 0 16 16"><path d="M8 2v3M8 11v3M2 8h3M11 8h3M4 4l2 2M10 10l2 2M12 4l-2 2M6 10l-2 2"/></symbol>
+  <symbol id="x" viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></symbol>
+  <symbol id="plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="chev" viewBox="0 0 16 16"><path d="M6 4l4 4-4 4"/></symbol>
+  <symbol id="down" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></symbol>
+  <symbol id="check" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></symbol>
+  <symbol id="up" viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4"/></symbol>
+  <symbol id="stop" viewBox="0 0 16 16"><rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="currentColor"/></symbol>
+  <symbol id="warn" viewBox="0 0 16 16"><path d="M8 2.5 14 13H2zM8 6.5v3M8 11.3v.2"/></symbol>
+  <symbol id="finger" viewBox="0 0 16 16"><path d="M4.5 6.5a3.5 3.5 0 0 1 7 0v2M8 6.5v4.5M6 8v2.5a2 2 0 0 0 .4 1.2M10 9.5v1.5M3 9a5 5 0 0 1 0-3M13 6c.3 1 .3 2 0 3"/></symbol>
+  <symbol id="search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></symbol>
+  <symbol id="db" viewBox="0 0 16 16"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/></symbol>
+  <symbol id="open" viewBox="0 0 16 16"><path d="M9 3h4v4M13 3 7.5 8.5M11 9.5V13H3V5h3.5"/></symbol>
+  <symbol id="shield" viewBox="0 0 16 16"><path d="M8 2 3 4v4c0 3 2.2 5 5 6 2.8-1 5-3 5-6V4z"/></symbol>
+</svg>
+
+<div class="window">
+  <div class="titlebar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="conn"><div class="eng">Pg</div><span class="nm">shop-prod</span><span class="env">Production</span></div>
+    <div class="omni"><svg class="i"><use href="#search"/></svg><span>Search tables, queries…</span><kbd>⌘P</kbd></div>
+    <button class="tbtn"><svg class="i s16"><use href="#db"/></svg></button>
+  </div>
+
+  <div class="body">
+    <aside class="sidebar">
+      <h6>Tables</h6>
+      <div class="it"><svg class="i"><use href="#table"/></svg>customers</div>
+      <div class="it"><svg class="i"><use href="#table"/></svg>order_items</div>
+      <div class="it"><svg class="i"><use href="#table"/></svg>orders</div>
+      <div class="it"><svg class="i"><use href="#table"/></svg>products</div>
+      <div class="it"><svg class="i"><use href="#table"/></svg>regions</div>
+      <h6 style="margin-top:14px">Chats</h6>
+      <div class="it ch"><svg class="i"><use href="#spark"/></svg>Revenue by region</div>
+      <div class="it ch"><svg class="i"><use href="#spark"/></svg>Duplicate customers</div>
+    </aside>
+
+    <div class="main">
+      <div class="tabs">
+        <div class="tab"><svg class="i ti-table"><use href="#table"/></svg><span class="t">orders</span><button class="x"><svg class="i s12"><use href="#x"/></svg></button></div>
+        <div class="tab"><svg class="i ti-sql"><use href="#sql"/></svg><span class="t">Query 1</span><button class="x"><svg class="i s12"><use href="#x"/></svg></button></div>
+        <div class="tab active"><svg class="i ti-chat"><use href="#spark"/></svg><span class="t">Revenue by region</span><span class="spin" title="Agent is working"></span></div>
+        <button class="add" title="New tab — ⌘T query, ⌘⇧T chat"><svg class="i"><use href="#plus"/></svg></button>
+        <div class="fill"></div>
+      </div>
+
+      <!-- ── Conversation ─────────────────────────────── -->
+      <div class="chat" data-view="talk">
+        <div class="thread">
+          <div class="col">
+            <div class="msg-user">Which regions grew revenue the most last quarter vs the one before? Then archive the customers in Antarctica, they're test accounts.</div>
+
+            <div class="msg-agent">
+              <div class="who"><span class="av claude">C</span>Claude Code · Sonnet 5.5</div>
+              <p>Let me look at how orders connect to regions first.</p>
+
+              <div class="tool collapsed">
+                <div class="tool-h" onclick="this.parentNode.classList.toggle('collapsed')"><svg class="i s12 chev"><use href="#chev"/></svg><span class="nm">list_tables</span><span class="arg">public</span><span class="meta">12 tables</span><svg class="i s12 ok"><use href="#check"/></svg></div>
+                <div class="tool-b"><pre class="sql">customers, order_items, orders, products, regions, …</pre></div>
+              </div>
+              <div class="tool collapsed">
+                <div class="tool-h" onclick="this.parentNode.classList.toggle('collapsed')"><svg class="i s12 chev"><use href="#chev"/></svg><span class="nm">describe_table</span><span class="arg">orders, customers, regions</span><span class="meta">3 tables</span><svg class="i s12 ok"><use href="#check"/></svg></div>
+                <div class="tool-b"><pre class="sql">orders(id, customer_id → customers.id, total numeric, placed_at timestamptz, …)</pre></div>
+              </div>
+
+              <div class="tool">
+                <div class="tool-h" onclick="this.parentNode.classList.toggle('collapsed')"><svg class="i s12 chev" style="transform:rotate(90deg)"><use href="#chev"/></svg><span class="nm">run_query</span><span class="arg">read-only</span><span class="meta">5 rows · 84 ms</span><svg class="i s12 ok"><use href="#check"/></svg></div>
+                <div class="tool-b">
+<pre class="sql"><span class="k">select</span> r.name <span class="k">as</span> region,
+       <span class="f">sum</span>(o.total) <span class="k">filter</span> (<span class="k">where</span> o.placed_at &gt;= <span class="s">'2026-07-01'</span>) <span class="k">as</span> q3,
+       <span class="f">sum</span>(o.total) <span class="k">filter</span> (<span class="k">where</span> o.placed_at &lt;  <span class="s">'2026-07-01'</span>) <span class="k">as</span> q2
+<span class="k">from</span> orders o <span class="k">join</span> customers c <span class="k">on</span> c.id = o.customer_id
+<span class="k">join</span> regions r <span class="k">on</span> r.id = c.region_id
+<span class="k">where</span> o.placed_at &gt;= <span class="s">'2026-04-01'</span> <span class="k">and</span> o.placed_at &lt; <span class="s">'2026-10-01'</span>
+<span class="k">group by</span> <span class="n">1</span> <span class="k">order by</span> q3 - q2 <span class="k">desc</span>;</pre>
+                  <table class="grid">
+                    <thead><tr><th>region</th><th class="r">q3</th><th class="r">q2</th></tr></thead>
+                    <tbody>
+                      <tr><td>West Africa</td><td class="r">412,880.00</td><td class="r">298,410.50</td></tr>
+                      <tr><td>Northern Europe</td><td class="r">380,102.25</td><td class="r">331,955.00</td></tr>
+                      <tr><td>East Asia</td><td class="r">505,330.75</td><td class="r">471,200.10</td></tr>
+                      <tr><td>South America</td><td class="r">120,440.00</td><td class="r">118,002.40</td></tr>
+                      <tr><td>Antarctica</td><td class="r">0.00</td><td class="r">12.00</td></tr>
+                    </tbody>
+                  </table>
+                  <div class="tool-f"><span>5 rows</span><span class="sp"></span>
+                    <button class="btn ghost sm"><svg class="i s12"><use href="#sql"/></svg>Open in SQL tab</button>
+                    <button class="btn ghost sm">Copy SQL</button></div>
+                </div>
+              </div>
+
+              <p><b>West Africa</b> grew the most (+114,469, +38%), then Northern Europe (+48,147, +15%). East Asia is still the biggest region but grew only 7%.</p>
+              <p>Now for the Antarctica customers: 14 rows match. This is a write, so it needs your OK.</p>
+
+              <div class="ask">
+                <div class="ask-h"><svg class="i"><use href="#warn"/></svg>Claude wants to change data<span class="env">Production</span></div>
+<pre class="sql"><span class="k">update</span> customers <span class="k">set</span> archived_at = <span class="f">now</span>()
+<span class="k">where</span> region_id = (<span class="k">select</span> id <span class="k">from</span> regions <span class="k">where</span> name = <span class="s">'Antarctica'</span>);</pre>
+                <div class="ask-note">Runs in a transaction. 14 rows will be updated.</div>
+                <div class="ask-f">
+                  <button class="btn ghost sm"><svg class="i s12"><use href="#sql"/></svg>Open in SQL tab</button>
+                  <span class="sp"></span>
+                  <span class="hint">Esc to deny</span>
+                  <button class="btn">Deny</button>
+                  <button class="btn primary"><svg class="i"><use href="#finger"/></svg>Run</button>
+                </div>
+              </div>
+
+              <div class="thinking"><span class="dots"><i></i><i></i><i></i></span>Waiting for your OK</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="composer-wrap"><div class="col">
+          <div class="composer">
+            <textarea rows="2" placeholder="Ask about shop-prod… (↵ send, ⇧↵ newline)"></textarea>
+            <div class="c-bar">
+              <div class="pick" onclick="this.classList.toggle('open')"><span class="av claude">C</span>Claude Code<svg class="i s12"><use href="#down"/></svg>
+                <div class="pop">
+                  <div class="lbl">Agent</div>
+                  <div class="row"><span class="av claude" style="width:16px;height:16px;border-radius:4px;display:grid;place-items:center;font:700 8px var(--ui);color:#fff">C</span>Claude Code<small>✓</small></div>
+                  <div class="row"><span class="av codex" style="width:16px;height:16px;border-radius:4px;display:grid;place-items:center;font:700 8px var(--ui);color:#fff">X</span>Codex</div>
+                  <div class="sep"></div>
+                  <div class="row" style="color:var(--muted)">Custom ACP agent…</div>
+                </div>
+              </div>
+              <div class="pick">Sonnet 5.5<svg class="i s12"><use href="#down"/></svg></div>
+              <div class="pick perm" title="Reads run freely; every write asks first"><svg class="i s12"><use href="#shield"/></svg>Writes ask first</div>
+              <span class="sp"></span>
+              <button class="send stop" title="Stop (⌘.)"><svg class="i"><use href="#stop"/></svg></button>
+            </div>
+          </div>
+        </div></div>
+      </div>
+
+      <!-- ── New chat ─────────────────────────────────── -->
+      <div class="chat" data-view="new">
+        <div class="empty"><div class="inner">
+          <div class="mark"><svg class="i s16"><use href="#spark"/></svg></div>
+          <h2>Ask shop-prod</h2>
+          <div class="sub">The agent can look at tables and run read queries on this connection. Writes always ask first.</div>
+          <div class="composer" style="text-align:left">
+            <textarea rows="3" placeholder="What do you want to know?"></textarea>
+            <div class="c-bar">
+              <div class="pick" onclick="this.classList.toggle('open')"><span class="av codex">X</span>Codex<svg class="i s12"><use href="#down"/></svg>
+                <div class="pop">
+                  <div class="lbl">Agent</div>
+                  <div class="row">Claude Code</div>
+                  <div class="row">Codex<small>✓</small></div>
+                </div>
+              </div>
+              <div class="pick">gpt-5.5 · medium<svg class="i s12"><use href="#down"/></svg></div>
+              <span class="sp"></span>
+              <button class="send"><svg class="i"><use href="#up"/></svg></button>
+            </div>
+          </div>
+          <div class="sugg">
+            <div>Top 10 customers by lifetime value</div>
+            <div>Which tables have no primary key?</div>
+            <div>Orders stuck in “pending” for over a week</div>
+            <div>Explain why <code class="mono">orders_by_day</code> is slow</div>
+          </div>
+          <div class="signin"><svg class="i" style="color:var(--amber)"><use href="#warn"/></svg>
+            <div>Codex isn't signed in. Run <code>npx -y @openai/codex login</code> in a terminal, then try again.</div></div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="status"><span>Claude Code connected</span><span>3 queries · 1 waiting</span><span class="sp"></span><span>PostgreSQL 16.4</span></div>
+</div>
+
+<script>
+function setState(s, b) { document.body.dataset.state = s; document.querySelectorAll('.switch button').forEach(x => x.classList.remove('on')); b.classList.add('on'); }
+function toggleTheme() { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'light' ? '' : 'light'; }
+</script>
+</body>
+</html>

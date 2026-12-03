@@ -250,30 +250,39 @@ impl TableView {
         let column = g.columns[c].clone();
         let value = g.value(r, c).cloned().unwrap_or(Value::Null);
         let editable = g.editable;
-        let deleted = g.is_deleted(r);
-        let json = g.row_as_json(r);
+        let rows = g.selected_rows();
+        let many = rows.len() > 1;
+        let multi = g.is_multi();
+        let deleted = g.all_deleted(&rows);
+        let json = g.selection_as_json();
         let engine = self.session.read(cx).engine();
         let qualified = self.session.read(cx).qualified(&self.table);
-        let insert = db::Change::Insert {
-            values: (0..g.columns.len()).filter(|i| !g.columns[*i].pk).map(|i| (g.columns[i].name.clone(), g.value(r, i).cloned().unwrap_or(Value::Null))).collect(),
-        }
-        .to_sql(engine, &qualified);
+        let insert = rows
+            .iter()
+            .map(|&r| {
+                db::Change::Insert {
+                    values: (0..g.columns.len()).filter(|i| !g.columns[*i].pk).map(|i| (g.columns[i].name.clone(), g.value(r, i).cloned().unwrap_or(Value::Null))).collect(),
+                }
+                .to_sql(engine, &qualified)
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
         Rc::new(move |_| {
             let this = this.clone();
             let mut e = vec![];
             let v = value.clone();
-            e.push(Entry::Item(Item::new("Copy value").icon(Icon::new(Glyph::Copy)).detail("⌘C").on_click({
+            e.push(Entry::Item(Item::new(if multi { "Copy selection" } else { "Copy value" }).icon(Icon::new(Glyph::Copy)).detail("⌘C").on_click({
                 let this = this.clone();
                 move |_, cx| {
                     let _ = this.update(cx, |t, cx| t.grid.update(cx, |g, cx| g.copy_selected(cx)));
                 }
             })));
             let j = json.clone();
-            e.push(Entry::Item(Item::new("Copy row as JSON").icon(Icon::new(Glyph::Copy)).on_click(move |_, cx| {
+            e.push(Entry::Item(Item::new(if many { "Copy rows as JSON" } else { "Copy row as JSON" }).icon(Icon::new(Glyph::Copy)).on_click(move |_, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(j.clone()));
             })));
             let ins = insert.clone();
-            e.push(Entry::Item(Item::new("Copy row as INSERT").icon(Icon::new(Glyph::Sql)).on_click(move |_, cx| {
+            e.push(Entry::Item(Item::new(if many { "Copy rows as INSERT" } else { "Copy row as INSERT" }).icon(Icon::new(Glyph::Sql)).on_click(move |_, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(ins.clone()));
             })));
             e.push(Entry::Separator);
@@ -322,7 +331,14 @@ impl TableView {
                         let _ = this.update(cx, |t, cx| t.grid.update(cx, |g, cx| g.duplicate_selected(window, cx)));
                     }
                 })));
-                e.push(Entry::Item(Item::new(if deleted { "Restore row" } else { "Delete row" }).icon(Icon::new(if deleted { Glyph::Refresh } else { Glyph::Trash })).detail("⌘⌫").on_click({
+                let n = rows.len();
+                let label = match (deleted, many) {
+                    (true, false) => "Restore row".to_string(),
+                    (false, false) => "Delete row".to_string(),
+                    (true, true) => format!("Restore {n} rows"),
+                    (false, true) => format!("Delete {n} rows"),
+                };
+                e.push(Entry::Item(Item::new(label).icon(Icon::new(if deleted { Glyph::Refresh } else { Glyph::Trash })).detail("⌘⌫").on_click({
                     let this = this.clone();
                     move |_, cx| {
                         let _ = this.update(cx, |t, cx| t.grid.update(cx, |g, cx| g.toggle_delete(cx)));

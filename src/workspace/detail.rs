@@ -63,6 +63,7 @@ impl Workspace {
         match self.active_tab()? {
             Tab::Table(t) => Some((t.read(cx).grid.clone(), t.read(cx).table.clone(), true)),
             Tab::Sql(s) => Some((s.read(cx).grid.clone(), "Result".into(), false)),
+            Tab::Chat(_) => None,
         }
     }
 
@@ -180,7 +181,8 @@ impl Workspace {
         };
         let empty = |msg: &str| col().flex_1().items_center().justify_center().text_color(rgb(c.quiet)).child(msg.to_string());
         let Some((grid, title, is_table)) = self.detail_grid(cx) else {
-            return shell().child(header("Row".into(), String::new())).child(empty("No tab open"));
+            let msg = if matches!(self.active_tab(), Some(Tab::Chat(_))) { "No rows in a chat" } else { "No tab open" };
+            return shell().child(header("Row".into(), String::new())).child(empty(msg));
         };
         self.prepare_detail(&grid, window, cx);
         let g = grid.read(cx);

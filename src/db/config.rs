@@ -152,6 +152,9 @@ pub struct Settings {
     pub mono_font: Option<String>,
     #[serde(default)]
     pub mono_size: Option<f32>,
+    /// The agent new chat tabs start with, by name.
+    #[serde(default)]
+    pub agent: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

@@ -23,4 +23,8 @@ pub enum TabEvent {
     HistoryMenu(Point<Pixels>),
     /// Keep this SQL as a saved query.
     Save(String),
+    /// Open SQL in a new query tab and run it.
+    OpenQuery(String),
+    /// The agent picked for new chats, to remember.
+    PickAgent(String),
 }

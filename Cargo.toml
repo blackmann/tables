@@ -26,6 +26,8 @@ postgres-native-tls = "0.5"
 native-tls = "0.2"
 security-framework = "3"
 ureq = { version = "2.12", default-features = false, features = ["native-tls"] }
+agent-client-protocol = { version = "5.5", features = ["process"] }
+futures = "0.3"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"

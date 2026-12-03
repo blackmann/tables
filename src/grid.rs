@@ -49,7 +49,10 @@ impl Side {
 
 actions!(
     grid,
-    [MoveUp, MoveDown, MoveLeft, MoveRight, PageUp, PageDown, MoveTop, MoveBottom, NextCell, PrevCell, EditCell, ClearCell, DeleteRow, CopyCell, CancelEdit, CommitNext, CommitPrev, CommitDown, CommitUp]
+    [
+        MoveUp, MoveDown, MoveLeft, MoveRight, PageUp, PageDown, MoveTop, MoveBottom, NextCell, PrevCell, EditCell, ClearCell, DeleteRow, CopyCell, CancelEdit, CommitNext,
+        CommitPrev, CommitDown, CommitUp, SelectAll, SelectUp, SelectDown, SelectLeft, SelectRight, SelectTop, SelectBottom
+    ]
 );
 
 pub fn bind_keys(cx: &mut App) {
@@ -71,6 +74,13 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("backspace", ClearCell, g),
         KeyBinding::new("cmd-backspace", DeleteRow, g),
         KeyBinding::new("cmd-c", CopyCell, g),
+        KeyBinding::new("cmd-a", SelectAll, g),
+        KeyBinding::new("shift-up", SelectUp, g),
+        KeyBinding::new("shift-down", SelectDown, g),
+        KeyBinding::new("shift-left", SelectLeft, g),
+        KeyBinding::new("shift-right", SelectRight, g),
+        KeyBinding::new("cmd-shift-up", SelectTop, g),
+        KeyBinding::new("cmd-shift-down", SelectBottom, g),
         KeyBinding::new("escape", CancelEdit, e),
         KeyBinding::new("tab", CommitNext, e),
         KeyBinding::new("shift-tab", CommitPrev, e),
@@ -143,6 +153,51 @@ pub enum GridEvent {
     Copied(String),
 }
 
+/// A rectangle of selected cells, inclusive at both ends.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Area {
+    r0: usize,
+    c0: usize,
+    r1: usize,
+    c1: usize,
+}
+
+impl Area {
+    fn span(a: (usize, usize), b: (usize, usize)) -> Self {
+        Area { r0: a.0.min(b.0), r1: a.0.max(b.0), c0: a.1.min(b.1), c1: a.1.max(b.1) }
+    }
+    fn contains(&self, r: usize, c: usize) -> bool {
+        (self.r0..=self.r1).contains(&r) && (self.c0..=self.c1).contains(&c)
+    }
+    fn has_row(&self, r: usize) -> bool {
+        (self.r0..=self.r1).contains(&r)
+    }
+    /// What's left after taking out row `r`, or the cells `cols` of it.
+    fn without(self, r: usize, cols: Option<usize>) -> Vec<Area> {
+        if !self.has_row(r) {
+            return vec![self];
+        }
+        let mut out = vec![];
+        if r > self.r0 {
+            out.push(Area { r1: r - 1, ..self });
+        }
+        if r < self.r1 {
+            out.push(Area { r0: r + 1, ..self });
+        }
+        if let Some(c) = cols.filter(|c| (self.c0..=self.c1).contains(c)) {
+            if c > self.c0 {
+                out.push(Area { r0: r, r1: r, c1: c - 1, ..self });
+            }
+            if c < self.c1 {
+                out.push(Area { r0: r, r1: r, c0: c + 1, ..self });
+            }
+        } else if cols.is_some() {
+            out.push(Area { r0: r, r1: r, ..self });
+        }
+        out
+    }
+}
+
 struct Editing {
     row: usize,
     col: usize,
@@ -159,7 +214,13 @@ pub struct DataGrid {
     pub editable: bool,
     /// Why the grid can't be edited, shown when someone tries.
     pub read_only_reason: Option<String>,
+    /// The active cell: the one that's edited, shown in the detail panel, and
+    /// moved by the arrows. Always inside the selection.
     pub sel: Option<(usize, usize)>,
+    /// Every selected cell; a click makes one area, cmd-click adds or takes out,
+    /// shift-click and shift-arrows stretch the last one from `anchor`.
+    areas: Vec<Area>,
+    anchor: (usize, usize),
     pub sort: Option<(usize, bool)>,
     /// The number shown on the first row, for paging.
     pub first_number: usize,
@@ -188,6 +249,8 @@ impl DataGrid {
             editable: false,
             read_only_reason: None,
             sel: None,
+            areas: vec![],
+            anchor: (0, 0),
             sort: None,
             first_number: 1,
             editing: None,
@@ -223,6 +286,7 @@ impl DataGrid {
             _ if !self.rows.is_empty() && !self.columns.is_empty() => Some((0, 0)),
             _ => None,
         };
+        self.collapse();
         cx.emit(GridEvent::Selected);
         cx.notify();
     }
@@ -311,6 +375,140 @@ impl DataGrid {
         } else if let Some((r, c)) = self.sel {
             self.sel = Some((r.min(self.rows.len() - 1), c));
         }
+        self.collapse();
+    }
+
+    /// Shrink the selection to just the active cell.
+    fn collapse(&mut self) {
+        self.areas = self.sel.map(|p| Area::span(p, p)).into_iter().collect();
+        self.anchor = self.sel.unwrap_or((0, 0));
+    }
+
+    pub fn is_selected(&self, row: usize, col: usize) -> bool {
+        self.areas.iter().any(|a| a.contains(row, col))
+    }
+
+    /// More than the active cell is selected.
+    pub fn is_multi(&self) -> bool {
+        self.areas.len() > 1 || self.areas.first().is_some_and(|a| a.r0 != a.r1 || a.c0 != a.c1)
+    }
+
+    fn row_fully_selected(&self, row: usize) -> bool {
+        !self.columns.is_empty() && (0..self.columns.len()).all(|c| self.is_selected(row, c))
+    }
+
+    /// The rows with anything selected in them, top to bottom.
+    pub fn selected_rows(&self) -> Vec<usize> {
+        let mut rows: Vec<usize> = self.areas.iter().flat_map(|a| a.r0..=a.r1).filter(|&r| r < self.rows.len()).collect();
+        rows.sort_unstable();
+        rows.dedup();
+        rows
+    }
+
+    fn last_col(&self) -> usize {
+        self.columns.len().saturating_sub(1)
+    }
+
+    fn clamp(&self, row: usize, col: usize) -> (usize, usize) {
+        (row.min(self.rows.len().saturating_sub(1)), col.min(self.last_col()))
+    }
+
+    fn selection_changed(&mut self, scroll: bool, cx: &mut Context<Self>) {
+        if scroll && let Some((r, c)) = self.sel {
+            self.scroll.scroll_to_item(r, ScrollStrategy::Top);
+            self.scroll_to_column(c);
+        }
+        cx.emit(GridEvent::Selected);
+        cx.notify();
+    }
+
+    pub fn select_all(&mut self, cx: &mut Context<Self>) {
+        if self.rows.is_empty() || self.columns.is_empty() {
+            return;
+        }
+        self.areas = vec![Area { r0: 0, c0: 0, r1: self.rows.len() - 1, c1: self.last_col() }];
+        if self.sel.is_none() {
+            self.sel = Some((0, 0));
+        }
+        self.anchor = self.sel.unwrap_or((0, 0));
+        self.selection_changed(false, cx);
+    }
+
+    /// Stretch the last area from the anchor to this cell (shift-click, shift-arrows).
+    pub fn extend_to(&mut self, row: usize, col: usize, cx: &mut Context<Self>) {
+        if self.rows.is_empty() || self.columns.is_empty() {
+            return;
+        }
+        let p = self.clamp(row, col);
+        self.sel = Some(p);
+        self.areas.pop();
+        self.areas.push(Area::span(self.anchor, p));
+        self.selection_changed(true, cx);
+    }
+
+    fn extend_step(&mut self, dr: isize, dc: isize, cx: &mut Context<Self>) {
+        let (r, c) = self.sel.unwrap_or((0, 0));
+        let r = (r as isize + dr).max(0) as usize;
+        let c = (c as isize + dc).max(0) as usize;
+        self.extend_to(r, c, cx);
+    }
+
+    /// Add a cell to the selection, or take it out if it's in (cmd-click).
+    pub fn toggle_cell(&mut self, row: usize, col: usize, cx: &mut Context<Self>) {
+        if self.rows.is_empty() || self.columns.is_empty() {
+            return;
+        }
+        let (r, c) = self.clamp(row, col);
+        if self.is_selected(r, c) && self.is_multi() {
+            self.areas = std::mem::take(&mut self.areas).into_iter().flat_map(|a| a.without(r, Some(c))).collect();
+        } else if !self.is_selected(r, c) {
+            self.areas.push(Area::span((r, c), (r, c)));
+        }
+        self.sel = Some((r, c));
+        self.anchor = (r, c);
+        self.keep_active_inside();
+        self.selection_changed(false, cx);
+    }
+
+    /// A click on a row number: the whole row, a range of rows with shift, or
+    /// one more (or one fewer) with cmd.
+    pub fn click_row(&mut self, row: usize, modifiers: Modifiers, cx: &mut Context<Self>) {
+        if self.rows.is_empty() || self.columns.is_empty() {
+            return;
+        }
+        let (r, _) = self.clamp(row, 0);
+        let col = self.sel.map(|(_, c)| c).unwrap_or(0);
+        let full = |r0: usize, r1: usize| Area { r0: r0.min(r1), r1: r0.max(r1), c0: 0, c1: self.columns.len() - 1 };
+        if modifiers.shift {
+            let a = full(self.anchor.0, r);
+            self.areas.pop();
+            self.areas.push(a);
+        } else if modifiers.platform {
+            if self.row_fully_selected(r) && self.selected_rows().len() > 1 {
+                self.areas = std::mem::take(&mut self.areas).into_iter().flat_map(|a| a.without(r, None)).collect();
+            } else {
+                let a = full(r, r);
+                self.areas.push(a);
+            }
+            self.anchor = (r, col);
+        } else {
+            self.areas = vec![full(r, r)];
+            self.anchor = (r, col);
+        }
+        self.sel = Some((r, col));
+        self.keep_active_inside();
+        self.selection_changed(true, cx);
+    }
+
+    /// After taking cells out, move the active cell onto one that's still selected.
+    fn keep_active_inside(&mut self) {
+        if let Some((r, c)) = self.sel
+            && !self.is_selected(r, c)
+            && let Some(a) = self.areas.last()
+        {
+            self.sel = Some((a.r0, a.c0));
+            self.anchor = (a.r0, a.c0);
+        }
     }
 
     pub fn set_value(&mut self, row: usize, col: usize, v: Value, cx: &mut Context<Self>) {
@@ -332,6 +530,7 @@ impl DataGrid {
         self.rows.insert(0, GridRow { key, values, inserted: true });
         let first = self.columns.iter().position(|c| !c.pk).unwrap_or(0);
         self.sel = Some((0, first));
+        self.collapse();
         self.scroll.scroll_to_item(0, ScrollStrategy::Top);
         cx.emit(GridEvent::Edited);
         cx.emit(GridEvent::Selected);
@@ -346,24 +545,43 @@ impl DataGrid {
         self.insert_row(values, window, cx);
     }
 
-    /// Mark the selected row for deletion, or bring it back; a new row just goes.
+    /// Mark the selected rows for deletion, or bring them back if they all are
+    /// marked already; new rows just go.
     pub fn toggle_delete(&mut self, cx: &mut Context<Self>) {
         if !self.check_editable(cx) {
             return;
         }
-        let Some((r, _)) = self.sel else { return };
-        let row = &self.rows[r];
-        if row.inserted {
+        let rows = self.selected_rows();
+        if rows.is_empty() {
+            return;
+        }
+        let restore = self.all_deleted(&rows);
+        let mut removed = false;
+        for &r in rows.iter().rev() {
+            let row = &self.rows[r];
             let key = row.key;
-            self.rows.remove(r);
-            self.edits.retain(|(k, _), _| *k != key);
+            if row.inserted {
+                self.rows.remove(r);
+                self.edits.retain(|(k, _), _| *k != key);
+                removed = true;
+            } else if restore {
+                self.deleted.remove(&key);
+            } else {
+                self.deleted.insert(key);
+            }
+        }
+        if removed {
             self.clamp_selection();
-        } else if !self.deleted.remove(&row.key) {
-            self.deleted.insert(row.key);
         }
         cx.emit(GridEvent::Edited);
         cx.emit(GridEvent::Selected);
         cx.notify();
+    }
+
+    /// Every one of these rows is marked for deletion (new rows don't count).
+    pub fn all_deleted(&self, rows: &[usize]) -> bool {
+        let existing: Vec<&GridRow> = rows.iter().filter_map(|&r| self.rows.get(r)).filter(|r| !r.inserted).collect();
+        !existing.is_empty() && existing.iter().all(|r| self.deleted.contains(&r.key))
     }
 
     fn check_editable(&self, cx: &mut Context<Self>) -> bool {
@@ -381,12 +599,10 @@ impl DataGrid {
         }
         let r = row.min(self.rows.len() - 1);
         let c = col.min(self.columns.len() - 1);
-        if self.sel != Some((r, c)) {
+        if self.sel != Some((r, c)) || self.is_multi() {
             self.sel = Some((r, c));
-            self.scroll.scroll_to_item(r, ScrollStrategy::Top);
-            self.scroll_to_column(c);
-            cx.emit(GridEvent::Selected);
-            cx.notify();
+            self.collapse();
+            self.selection_changed(true, cx);
         }
     }
 
@@ -413,13 +629,47 @@ impl DataGrid {
         ((h / ROW_H) as isize - 2).max(1)
     }
 
+    /// Copy the active cell's value, or a selection as tab-separated rows (cells
+    /// outside the selection but between selected ones are left empty).
     pub fn copy_selected(&mut self, cx: &mut Context<Self>) {
+        if self.is_multi() {
+            let rows = self.selected_rows();
+            let mut cols: Vec<usize> = self.areas.iter().flat_map(|a| a.c0..=a.c1).filter(|&c| c < self.columns.len()).collect();
+            cols.sort_unstable();
+            cols.dedup();
+            let cell = |r: usize, c: usize| {
+                if !self.is_selected(r, c) {
+                    return String::new();
+                }
+                let v = self.value(r, c).cloned().unwrap_or(Value::Null);
+                if v.is_null() { String::new() } else { v.display().replace(['\t', '\n', '\r'], " ") }
+            };
+            let text = rows.iter().map(|&r| cols.iter().map(|&c| cell(r, c)).collect::<Vec<_>>().join("\t")).collect::<Vec<_>>().join("\n");
+            let cells: usize = rows.iter().map(|&r| cols.iter().filter(|&&c| self.is_selected(r, c)).count()).sum();
+            cx.write_to_clipboard(ClipboardItem::new_string(text));
+            let what = if rows.len() > 1 { format!("{} rows", rows.len()) } else { format!("{cells} cells") };
+            cx.emit(GridEvent::Copied(format!("Copied {what}")));
+            return;
+        }
         if let Some((r, c)) = self.sel
             && let Some(v) = self.value(r, c)
         {
             let text = v.display();
             cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
             cx.emit(GridEvent::Copied(format!("Copied {}", ellipsize(&text, 40))));
+        }
+    }
+
+    /// The selected rows as JSON: one object, or an array of them.
+    pub fn selection_as_json(&self) -> String {
+        let rows = self.selected_rows();
+        match rows.as_slice() {
+            [] => String::new(),
+            [r] => self.row_as_json(*r),
+            _ => {
+                let all: Vec<serde_json::Value> = rows.iter().filter_map(|&r| serde_json::from_str(&self.row_as_json(r)).ok()).collect();
+                serde_json::to_string_pretty(&all).unwrap_or_default()
+            }
         }
     }
 
@@ -508,6 +758,7 @@ impl DataGrid {
         }
         let v = self.value(row, col).cloned().unwrap_or(Value::Null);
         let selected = self.sel == Some((row, col));
+        let in_selection = self.is_multi() && self.is_selected(row, col);
         let edited = self.is_edited(row, col);
         let fk = column.fk.is_some() && !v.is_null();
         let content = cell_content(c, &v, column);
@@ -515,20 +766,33 @@ impl DataGrid {
         row_cell(c, column.width, column.kind.right_aligned() || fk)
             .id(("cell", row * 10_000 + col))
             .when(edited, |s| s.bg(rgb(c.amber_tint)))
+            .when(in_selection, |s| s.bg(hx(c.blue).opacity(if c.dark { 0.22 } else { 0.16 })))
             .when(selected, |s| s.border_1().border_color(rgb(c.blue)))
             .on_mouse_down(MouseButton::Left, cx.listener(move |g, e: &MouseDownEvent, window, cx| {
                 g.focus.focus(window);
                 if g.editing.is_some() {
                     g.finish_edit(true, window, cx);
                 }
-                g.select(row, col, cx);
-                if e.click_count == 2 {
-                    g.start_edit(None, window, cx);
+                if e.modifiers.shift {
+                    g.extend_to(row, col, cx);
+                } else if e.modifiers.platform {
+                    g.toggle_cell(row, col, cx);
+                } else {
+                    g.select(row, col, cx);
+                    if e.click_count == 2 {
+                        g.start_edit(None, window, cx);
+                    }
                 }
             }))
             .on_mouse_down(MouseButton::Right, cx.listener(move |g, e: &MouseDownEvent, window, cx| {
                 g.focus.focus(window);
-                g.select(row, col, cx);
+                // Right-clicking inside the selection keeps it, so the menu acts on all of it.
+                if g.is_selected(row, col) {
+                    g.sel = Some((row, col));
+                    g.selection_changed(false, cx);
+                } else {
+                    g.select(row, col, cx);
+                }
                 cx.emit(GridEvent::ContextMenu { position: e.position });
             }))
             .when(fk, |s| {
@@ -555,7 +819,7 @@ impl DataGrid {
 
     fn render_row(&self, c: Palette, ix: usize, offset: f32, cx: &mut Context<Self>) -> AnyElement {
         let r = &self.rows[ix];
-        let selected = self.sel.is_some_and(|(s, _)| s == ix);
+        let selected = self.sel.is_some_and(|(s, _)| s == ix) || (self.is_multi() && self.row_fully_selected(ix));
         let deleted = self.deleted.contains(&r.key);
         let (bg, mark) = if r.inserted {
             (Some(hx(c.green_tint)), Some(c.green))
@@ -609,6 +873,13 @@ impl DataGrid {
                     .when_some(mark, |s, m| s.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(rgb(m))))
                     .text_size(px(scaled_ui(11.)))
                     .text_color(rgb(mark.unwrap_or(c.quiet)))
+                    .on_mouse_down(MouseButton::Left, cx.listener(move |g, e: &MouseDownEvent, window, cx| {
+                        g.focus.focus(window);
+                        if g.editing.is_some() {
+                            g.finish_edit(true, window, cx);
+                        }
+                        g.click_row(ix, e.modifiers, cx);
+                    }))
                     .child(number),
             )
             .child(div().flex_1().h_full().overflow_hidden().child(row().h_full().ml(px(lead - offset)).children(cells)))
@@ -894,6 +1165,13 @@ impl Render for DataGrid {
             .on_action(cx.listener(|g, _: &ClearCell, window, cx| g.start_edit(Some(String::new()), window, cx)))
             .on_action(cx.listener(|g, _: &DeleteRow, _, cx| g.toggle_delete(cx)))
             .on_action(cx.listener(|g, _: &CopyCell, _, cx| g.copy_selected(cx)))
+            .on_action(cx.listener(|g, _: &SelectAll, _, cx| g.select_all(cx)))
+            .on_action(cx.listener(|g, _: &SelectUp, _, cx| g.extend_step(-1, 0, cx)))
+            .on_action(cx.listener(|g, _: &SelectDown, _, cx| g.extend_step(1, 0, cx)))
+            .on_action(cx.listener(|g, _: &SelectLeft, _, cx| g.extend_step(0, -1, cx)))
+            .on_action(cx.listener(|g, _: &SelectRight, _, cx| g.extend_step(0, 1, cx)))
+            .on_action(cx.listener(|g, _: &SelectTop, _, cx| g.extend_step(-(g.rows.len() as isize), 0, cx)))
+            .on_action(cx.listener(|g, _: &SelectBottom, _, cx| g.extend_step(g.rows.len() as isize, 0, cx)))
             .on_action(cx.listener(|g, _: &CancelEdit, window, cx| g.finish_edit(false, window, cx)))
             .on_action(cx.listener(|g, _: &CommitNext, window, cx| {
                 g.finish_edit(true, window, cx);
@@ -949,5 +1227,34 @@ impl Render for DataGrid {
                         )
                     }),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Area;
+
+    fn cells(areas: &[Area]) -> Vec<(usize, usize)> {
+        let mut v: Vec<_> = areas.iter().flat_map(|a| (a.r0..=a.r1).flat_map(move |r| (a.c0..=a.c1).map(move |c| (r, c)))).collect();
+        v.sort();
+        v
+    }
+
+    #[test]
+    fn punching_a_cell_out_keeps_the_rest() {
+        let a = Area::span((0, 0), (2, 2));
+        let left = a.without(1, Some(1));
+        let mut want: Vec<_> = (0..3).flat_map(|r| (0..3).map(move |c| (r, c))).filter(|&p| p != (1, 1)).collect();
+        want.sort();
+        assert_eq!(cells(&left), want);
+    }
+
+    #[test]
+    fn taking_a_row_out() {
+        let a = Area::span((0, 0), (2, 1));
+        assert_eq!(cells(&a.without(0, None)), vec![(1, 0), (1, 1), (2, 0), (2, 1)]);
+        assert_eq!(cells(&a.without(5, None)), cells(&[a]));
+        // A column outside the area leaves the row whole.
+        assert_eq!(cells(&a.without(1, Some(4))), cells(&[a]));
     }
 }

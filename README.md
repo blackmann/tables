@@ -61,6 +61,14 @@ to `/Applications`; `TABLES_INSTALL_DIR` overrides the location).
   enums, a JSON editor, and FK links. Edits go into the same pending changes as the grid.
   Below the fields, "Referenced by" opens related rows.
 - **Palette** (⌘K): tables, saved queries, commands, connections.
+- **Chat tabs** (⌘⇧T): ask Claude Code or Codex about the open connection. They're spoken to
+  over the Agent Client Protocol through their `npx` adapters (`@agentclientprotocol/claude-agent-acp`,
+  `@agentclientprotocol/codex-acp`), so Node must be installed and the agent signed in. The
+  agent gets three tools (`list_tables`, `describe_table`, `run_query`) served by this binary
+  (`tables --db-tool`) and answered in the app on the tab's own connection. Reads run at once and
+  show in the chat with their results; writes wait for Run or Deny, and on production for Touch
+  ID. A decision taking over 40 seconds goes to the agent as a follow-up message, since agents
+  give up on a tool call after about a minute. `TABLES_ACP_LOG=1` prints the protocol traffic.
 - **Import from TablePlus** (File menu): an exported `.tableplusconnection` file (asks for
   the export password, and brings passwords into the Keychain), or TablePlus's own
   `~/Library/Application Support/com.tinyapp.TablePlus/Data/Connections.plist` (no passwords).
@@ -76,6 +84,7 @@ to `/Applications`; `TABLES_INSTALL_DIR` overrides the location).
 | `src/grid.rs` | The data grid and its pending-change tracking |
 | `src/table_view.rs`, `src/sql_view.rs` | The two kinds of tab |
 | `src/completion.rs` | SQL completion for gpui-component's code editor |
+| `src/chat_view.rs`, `src/agent.rs`, `src/db_tool.rs` | Chat tabs: the conversation, the ACP client (ported from `../chat`), and the database tools the agent calls |
 | `src/workspace/` | Window chrome, sidebar, detail panel, connection form, overlays |
 | `src/theme.rs`, `src/menu.rs` | Shared with `../chat` |
 
@@ -91,4 +100,4 @@ Strings with backslash-escaped quotes (`'it\'s'`) can confuse the script splitte
 ## Not yet
 
 MySQL, SSH tunnels, editing query results in place (open the table instead), hiding
-columns, and multi-cell selection.
+columns, and multi-cell selection. Chats aren't kept between launches yet.

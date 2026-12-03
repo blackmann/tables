@@ -209,7 +209,7 @@ impl Workspace {
                         let _ = weak.update(cx, |w, cx| {
                             w.store.state(&id).schema = Some(s2.clone());
                             w.save_store();
-                            w.tabs.retain(|t| matches!(t, Tab::Sql(_)));
+                            w.tabs.retain(|t| !matches!(t, Tab::Table(_)));
                             w.active = (!w.tabs.is_empty()).then_some(0);
                             cx.notify();
                         });

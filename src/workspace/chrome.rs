@@ -164,8 +164,13 @@ impl Workspace {
                     let s = s.read(cx);
                     (Glyph::Sql, c.amber, s.title.clone(), s.dirty, false)
                 }
+                Tab::Chat(s) => (Glyph::Spark, c.purple, s.read(cx).title.clone(), false, false),
             };
-            let running = matches!(tab, Tab::Sql(s) if s.read(cx).running.is_some());
+            let running = match tab {
+                Tab::Sql(s) => s.read(cx).running.is_some().then_some(c.amber),
+                Tab::Chat(s) => s.read(cx).working.then_some(c.purple),
+                Tab::Table(_) => None,
+            };
             row()
                 .id(("tab", i))
                 .group("tab")
@@ -185,7 +190,7 @@ impl Workspace {
                 .when(active, |s| s.child(div().absolute().top_0().left_0().right_0().h(px(2.)).bg(rgb(c.blue))))
                 .child(icon(glyph, 14., color))
                 .child(div().flex_1().min_w_0().truncate().when(preview, |s| s.italic()).child(title))
-                .when(running, |s| s.child(dot(c.amber, 6.)))
+                .when_some(running, |s, color| s.child(dot(color, 6.)))
                 .child(
                     div()
                         .id(("close", i))
@@ -244,6 +249,7 @@ impl Workspace {
         match self.active_tab() {
             Some(Tab::Table(t)) => t.clone().into_any_element(),
             Some(Tab::Sql(s)) => s.clone().into_any_element(),
+            Some(Tab::Chat(s)) => s.clone().into_any_element(),
             None => {
                 let loading = self.session.as_ref().is_some_and(|s| s.read(cx).loading);
                 col()
@@ -281,6 +287,10 @@ impl Workspace {
                     None => vec![s(div()).child(format!("{} queries this session", self.query_count)).into_any_element()],
                 }
             }
+            Some(Tab::Chat(q)) => match q.read(cx).status() {
+                Some(st) => vec![s(div()).text_color(rgb(c.purple)).child(dot(c.purple, 6.)).child(st).into_any_element()],
+                None => vec![s(div()).child(format!("{} queries this session", self.query_count)).into_any_element()],
+            },
             None => vec![],
         };
         row()

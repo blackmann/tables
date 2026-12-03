@@ -1,6 +1,9 @@
+mod agent;
 mod auth;
+mod chat_view;
 mod completion;
 mod db;
+mod db_tool;
 mod export;
 mod grid;
 mod icons;
@@ -18,6 +21,12 @@ use gpui::*;
 use workspace::*;
 
 fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    // The agent in a chat tab starts this binary again as its database tools.
+    if args.first().map(String::as_str) == Some(db_tool::FLAG) {
+        db_tool::serve(&args[1..]);
+        return;
+    }
     Application::new().with_assets(icons::Assets).run(move |cx| {
         gpui_component::init(cx);
         theme::init(cx);
@@ -25,6 +34,9 @@ fn main() {
         grid::bind_keys(cx);
         sql_view::bind_keys(cx);
         welcome::bind_keys(cx);
+        chat_view::bind_keys(cx);
+        chat_view::listen(cx);
+        cx.on_app_quit(|_| async { db_tool::cleanup() }).detach();
         let settings = db::config::Store::load().settings;
         theme::set_fonts(settings.ui_font.as_deref(), settings.mono_font.as_deref(), settings.ui_size, settings.mono_size, cx);
         cx.on_action(|_: &Quit, cx| cx.quit());
@@ -42,6 +54,7 @@ fn main() {
                 name: "File".into(),
                 items: vec![
                     MenuItem::action("New Query", NewQuery),
+                    MenuItem::action("New Chat", NewChat),
                     MenuItem::action("Save", Save),
                     MenuItem::separator(),
                     MenuItem::action("Import from TablePlus…", ImportTablePlus),
